@@ -7,7 +7,7 @@ import hashlib
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_SECRET = "dev-only-secret-change-me-0123456789abcdef"
@@ -64,6 +64,12 @@ class Settings(BaseSettings):
     monitor_cron_hour: int = 6
     followup_interval_minutes: int = 60
 
+    @field_validator("anthropic_api_key", "encryption_key", "twilio_auth_token", mode="before")
+    @classmethod
+    def _blank_is_unset(cls, value: object) -> object:
+        # docker compose passes unset shell variables through as empty strings
+        return None if isinstance(value, str) and not value.strip() else value
+
     @model_validator(mode="after")
     def _production_guards(self) -> Settings:
         if self.env == "production":
@@ -73,6 +79,8 @@ class Settings(BaseSettings):
                 raise ValueError("CREDVOICE_SECRET_KEY must be at least 32 characters")
             if self.encryption_key is None:
                 raise ValueError("CREDVOICE_ENCRYPTION_KEY must be set in production")
+            if self.voice_channel == "twilio" and not self.validate_twilio_signature:
+                raise ValueError("Twilio signature checks cannot be turned off in production")
         if self.voice_channel == "twilio":
             missing = [
                 name

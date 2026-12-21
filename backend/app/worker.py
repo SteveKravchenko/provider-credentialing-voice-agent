@@ -1,31 +1,56 @@
 """Scheduled jobs: daily credential monitoring, follow-up call sweeps, data refresh.
 
-The scheduler runs inside the API process. Deploy one replica with it enabled
-(CREDVOICE_SCHEDULER_ENABLED=true) and any extra replicas with it disabled.
+The scheduler runs inside every API process. Each job first takes a Postgres
+advisory lock, so when several replicas fire the same job only one does the work.
 """
 
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import uuid
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, select, text, update
 
 from app.agents.runner import WorkflowBusyError, runner
 from app.core.config import get_settings
-from app.core.db import get_sessionmaker
+from app.core.db import get_engine, get_sessionmaker
 from app.core.enums import WorkflowName
 from app.core.logging import log
 from app.models.call import Call, CallEvent
 from app.models.tenant import Tenant
+from app.models.verification import DatasetImport
 from app.services.audit import Actor
 from app.services.enrollments import due_for_follow_up
 from app.services.verification import oig
 
 _scheduler: AsyncIOScheduler | None = None
 _background: set[asyncio.Task[None]] = set()
+
+
+def _lock_key(name: str) -> int:
+    return int.from_bytes(
+        hashlib.sha256(f"credvoice-job:{name}".encode()).digest()[:8], signed=True
+    )
+
+
+async def exclusive[T](name: str, job: Callable[..., Awaitable[T]], *args: object) -> T | None:
+    """Run ``job`` only if no other process is running the job called ``name``."""
+    engine = get_engine()
+    # Autocommit: holding the lock must not hold a transaction open.
+    async with engine.connect() as raw:
+        conn = await raw.execution_options(isolation_level="AUTOCOMMIT")
+        key = _lock_key(name)
+        if not await conn.scalar(text("SELECT pg_try_advisory_lock(:k)"), {"k": key}):
+            log.info("scheduler.job_skipped", job=name, reason="running elsewhere")
+            return None
+        try:
+            return await job(*args)
+        finally:
+            await conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": key})
 
 
 async def _tenant_ids() -> list[uuid.UUID]:
@@ -71,6 +96,16 @@ async def refresh_leie() -> None:
     log.info("scheduler.leie_refreshed", rows=count)
 
 
+async def ensure_leie_loaded() -> None:
+    """A new live installation loads the exclusion list now, not next Monday."""
+    if get_settings().verification_mode != "live":
+        return
+    async with get_sessionmaker()() as session:
+        if await session.scalar(select(DatasetImport.id).limit(1)) is not None:
+            return
+    await exclusive("leie_refresh", refresh_leie)
+
+
 async def purge_transcripts() -> int:
     """Delete call transcripts older than each tenant's retention period."""
     purged = 0
@@ -101,26 +136,40 @@ async def start_scheduler() -> None:
         return
     scheduler = AsyncIOScheduler(timezone="UTC")
     scheduler.add_job(
-        run_for_all_tenants,
+        exclusive,
         "cron",
         hour=settings.monitor_cron_hour,
         minute=0,
-        args=[WorkflowName.CREDENTIAL_MONITOR],
+        args=["credential_monitor", run_for_all_tenants, WorkflowName.CREDENTIAL_MONITOR],
         id="credential_monitor",
         max_instances=1,
         coalesce=True,
     )
     scheduler.add_job(
-        run_for_all_tenants,
+        exclusive,
         "interval",
         minutes=settings.followup_interval_minutes,
-        args=[WorkflowName.ENROLLMENT_FOLLOWUP],
+        args=["enrollment_followup", run_for_all_tenants, WorkflowName.ENROLLMENT_FOLLOWUP],
         id="enrollment_followup",
         max_instances=1,
         coalesce=True,
     )
-    scheduler.add_job(refresh_leie, "cron", day_of_week="mon", hour=5, id="leie_refresh")
-    scheduler.add_job(purge_transcripts, "cron", hour=3, minute=30, id="transcript_retention")
+    scheduler.add_job(
+        exclusive,
+        "cron",
+        day_of_week="mon",
+        hour=5,
+        args=["leie_refresh", refresh_leie],
+        id="leie_refresh",
+    )
+    scheduler.add_job(
+        exclusive,
+        "cron",
+        hour=3,
+        minute=30,
+        args=["transcript_retention", purge_transcripts],
+        id="transcript_retention",
+    )
     scheduler.start()
     _scheduler = scheduler
     log.info("scheduler.started", jobs=[j.id for j in scheduler.get_jobs()])
@@ -134,6 +183,10 @@ async def _recover() -> None:
             log.info("workflow.recovered", runs=count)
     except Exception as exc:
         log.error("workflow.recover_failed", error=str(exc))
+    try:
+        await ensure_leie_loaded()
+    except Exception as exc:  # the weekly job retries
+        log.error("scheduler.leie_initial_load_failed", error=str(exc))
 
 
 async def stop_scheduler() -> None:

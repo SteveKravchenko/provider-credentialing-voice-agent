@@ -71,7 +71,7 @@ developers. That is larger than one delivery, so this repository builds the
 ┌──────────────────────────────────────────────▼─────────────────────────────────────┐
 │ FastAPI (api)                                                                       │
 │  auth · tenancy · providers · credentials · verifications · payers · enrollments    │
-│  workflows · reviews · calls · audit · voice webhooks (Twilio) · media stream WS    │
+│  workflows · reviews · calls · audit · voice webhooks (Twilio) · relay WebSocket    │
 │                                                                                     │
 │  services ── expiry engine · verification adapters (NPPES, OIG, state boards)       │
 │  agents  ─── LangGraph: credential_monitor, enrollment_followup (interrupts)         │
@@ -84,8 +84,8 @@ developers. That is larger than one delivery, so this repository builds the
         │ PostgreSQL 16+ │◄──────────────────────────────│  same DB    │
         └────────────────┘                               └─────────────┘
 ┌──────────────────────┐
-│ worker (APScheduler) │ nightly credential monitor, hourly follow-up sweep per tenant
-└──────────────────────┘
+│ scheduler (in-app)   │ daily credential monitor, hourly follow-up sweep per tenant;
+└──────────────────────┘ a Postgres advisory lock lets one replica run each job
 ```
 
 ### Technology (latest stable at build time)
@@ -176,7 +176,10 @@ The call is a state machine shared by every channel:
 * Hash-chained audit log; review decisions require a reason when rejecting.
 * Twilio webhook signature validation.
 * No PHI by design; transcripts are retained per tenant setting (default 365 days).
-* Security headers, CORS allow-list, request IDs, structured logs without secrets.
+* Security headers (CSP for the web app, HSTS in production), CORS allow-list, request IDs,
+  structured logs without secrets; API docs are off in production.
+* The app refuses to start in production with a weak secret key, no encryption key,
+  or Twilio signature checks turned off.
 
 ## 6. Delivery plan
 
@@ -206,3 +209,9 @@ step builds and passes its checks on its own.
 * `docker compose up` starts a working stack with demo data and the payer simulator.
 * A deployment template and runbook exist for a real environment; going live with
   real calls needs only Twilio and Anthropic API credentials.
+
+## 8. Launch status
+
+v1.0.0 meets the definition of done: CI runs the backend suite against
+PostgreSQL, the frontend unit tests, the Playwright suite and a smoke test of
+the container image. Deployment and operations are in [RUNBOOK.md](RUNBOOK.md).

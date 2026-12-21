@@ -37,6 +37,21 @@ SECURITY_HEADERS = {
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 }
+# The web app loads only its own bundle; React Flow needs inline style attributes.
+CONTENT_SECURITY_POLICY = "; ".join(
+    [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data:",
+        "font-src 'self' data:",
+        "connect-src 'self'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+    ]
+)
 
 
 @asynccontextmanager
@@ -52,12 +67,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    production = settings.env == "production"
     app = FastAPI(
         title=f"{settings.app_name} API",
         version="1.0.0",
         lifespan=lifespan,
-        docs_url="/api/docs",
-        openapi_url="/api/openapi.json",
+        # The interactive docs load scripts from a CDN, so they stay off in production.
+        docs_url=None if production else "/api/docs",
+        redoc_url=None,
+        openapi_url=None if production else "/api/openapi.json",
     )
     app.state.startup_hooks = [start_scheduler]
     app.state.shutdown_hooks = [stop_scheduler, runner.close]
@@ -84,6 +102,12 @@ def create_app() -> FastAPI:
         response.headers["x-request-id"] = request_id
         for key, value in SECURITY_HEADERS.items():
             response.headers.setdefault(key, value)
+        if not request.url.path.startswith("/api/"):
+            response.headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+        if production:
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
         if request.url.path.startswith("/api") and request.url.path != "/api/docs":
             log.info(
                 "request",
