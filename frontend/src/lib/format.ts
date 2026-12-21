@@ -73,3 +73,15 @@ export function daysLabel(days: number | null): string {
   if (days === 0) return "Expires today";
   return `${days} days left`;
 }
+
+const APPLIED: Record<string, string> = {
+  auto: "Applied automatically",
+  approved: "Approved by reviewer",
+  rejected: "Rejected by reviewer",
+  pending_review: "Waiting for review",
+  retry: "Retry scheduled",
+};
+
+export function appliedLabel(value: string | null): string {
+  return value ? (APPLIED[value] ?? humanize(value)) : "—";
+}

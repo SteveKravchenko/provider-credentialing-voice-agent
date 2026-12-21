@@ -6,7 +6,7 @@ import { useCall } from "../api/hooks";
 import type { CallEvent } from "../api/types";
 import { CallStatusBadge, ResultBadge } from "../components/badges";
 import { Card, DefinitionList, ErrorNote, PageHeader, Spinner } from "../components/ui";
-import { clock, formatDate, formatDateTime, formatDuration, humanize, percent } from "../lib/format";
+import { appliedLabel, clock, formatDate, formatDateTime, formatDuration, humanize, percent } from "../lib/format";
 
 const PHASE_COLORS: Record<string, string> = {
   ivr: "bg-sky-400",
@@ -178,7 +178,7 @@ export default function CallDetailPage() {
                 ["Duration", formatDuration(c.duration_seconds * 1000)],
                 ["On hold", formatDuration(c.hold_seconds * 1000)],
                 ["Ended because", c.end_reason],
-                ["Record update", humanize(c.applied)],
+                ["Record update", appliedLabel(c.applied)],
               ]}
             />
             {c.workflow_run_id && (

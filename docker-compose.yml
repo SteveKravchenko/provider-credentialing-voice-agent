@@ -1,0 +1,41 @@
+# Local stack with demo data, the payer simulator and bundled verification fixtures.
+#   docker compose up --build    then open http://localhost:8000
+# Sign in as demo@lakesidemed.com / CredVoice-demo-2026.
+name: credvoice
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: credvoice
+      POSTGRES_PASSWORD: credvoice
+      POSTGRES_DB: credvoice
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U credvoice -d credvoice"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      CREDVOICE_ENV: development
+      CREDVOICE_DATABASE_URL: postgresql+psycopg://credvoice:credvoice@db:5432/credvoice
+      CREDVOICE_SECRET_KEY: local-compose-secret-change-me-0123456789
+      CREDVOICE_PUBLIC_BASE_URL: http://localhost:8000
+      CREDVOICE_VERIFICATION_MODE: fixtures
+      CREDVOICE_VOICE_CHANNEL: simulated
+      CREDVOICE_SEED_DEMO: "true"
+      # Set ANTHROPIC_API_KEY in your shell to let Claude run the conversations.
+      CREDVOICE_LLM_PROVIDER: ${CREDVOICE_LLM_PROVIDER:-rules}
+      CREDVOICE_ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+
+volumes:
+  pgdata:

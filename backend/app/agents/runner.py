@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import enum
 import uuid
 from datetime import UTC, datetime
 from typing import Any
 
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.types import Command
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
@@ -16,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents import credential_monitor, enrollment_followup
 from app.agents.definitions import WORKFLOWS
+from app.core import enums as app_enums
 from app.core.config import get_settings
 from app.core.db import get_sessionmaker
 from app.core.enums import RunStatus, StepStatus, WorkflowName
@@ -30,6 +33,18 @@ BUILDERS = {
     WorkflowName.ENROLLMENT_FOLLOWUP: enrollment_followup.build,
 }
 ACTIVE = (RunStatus.RUNNING, RunStatus.WAITING_FOR_CALLS)
+
+
+def checkpoint_serializer() -> JsonPlusSerializer:
+    """Allow only our own enums (plus LangGraph's safe types) in checkpoint state."""
+    ours = [
+        value
+        for value in vars(app_enums).values()
+        if isinstance(value, type)
+        and issubclass(value, enum.Enum)
+        and value.__module__ == app_enums.__name__
+    ]
+    return JsonPlusSerializer(allowed_msgpack_modules=ours)
 
 
 class WorkflowBusyError(RuntimeError):
@@ -54,7 +69,7 @@ class WorkflowRunner:
                     kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
                 )
                 await pool.open()
-                saver = AsyncPostgresSaver(pool)  # type: ignore[arg-type]
+                saver = AsyncPostgresSaver(pool, serde=checkpoint_serializer())  # type: ignore[arg-type]
                 await saver.setup()
                 self._pool = pool
                 self._graphs = {

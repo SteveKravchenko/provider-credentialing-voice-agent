@@ -4,15 +4,7 @@ import { Link, useSearchParams } from "react-router";
 import { useCalls } from "../api/hooks";
 import { CallStatusBadge, ResultBadge } from "../components/badges";
 import { Card, EmptyState, ErrorNote, PageHeader, Pager, Select, Spinner, Table, Td, Th } from "../components/ui";
-import { formatDateTime, formatDuration, humanize, percent } from "../lib/format";
-
-const APPLIED: Record<string, string> = {
-  auto: "Applied automatically",
-  approved: "Approved by reviewer",
-  rejected: "Rejected by reviewer",
-  pending_review: "Waiting for review",
-  retry: "Retry scheduled",
-};
+import { appliedLabel, formatDateTime, formatDuration, humanize, percent } from "../lib/format";
 
 export default function CallsPage() {
   const [params, setParams] = useSearchParams();
@@ -82,7 +74,7 @@ export default function CallsPage() {
                       {formatDuration(c.duration_seconds * 1000)}
                       <p className="text-xs text-slate-500">{formatDuration(c.hold_seconds * 1000)} on hold</p>
                     </Td>
-                    <Td className="text-xs text-slate-600">{c.applied ? APPLIED[c.applied] ?? humanize(c.applied) : "—"}</Td>
+                    <Td className="text-xs text-slate-600">{appliedLabel(c.applied)}</Td>
                   </tr>
                 ))}
               </tbody>
