@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import auth, health, organization
+from app.api import auth, health, organization, providers
 from app.core.config import get_settings
 from app.core.db import dispose_engine
 from app.core.logging import configure_logging, log
@@ -83,7 +83,7 @@ def create_app() -> FastAPI:
             )
         return response
 
-    for router in (health.router, auth.router, organization.router):
+    for router in (health.router, auth.router, organization.router, providers.router):
         app.include_router(router)
 
     _mount_frontend(app, settings.serve_frontend_dir)
