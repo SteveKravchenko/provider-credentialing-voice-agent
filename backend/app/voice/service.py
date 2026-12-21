@@ -147,3 +147,19 @@ def transcript_text(call: Call) -> str:
         for e in call.events
         if e.kind in ("speech", "disclosure", "dtmf")
     )
+
+
+async def dial(
+    session: AsyncSession,
+    enrollment: Enrollment,
+    tenant: Tenant,
+    actor: Actor,
+    *,
+    workflow_run_id: Any = None,
+) -> Call:
+    """Start a status call on the configured channel.
+
+    The simulated line finishes inline. A telephony channel returns a call that is
+    still in progress; its webhooks finish it and resume the workflow.
+    """
+    return await run_call(session, enrollment, tenant, actor, workflow_run_id=workflow_run_id)

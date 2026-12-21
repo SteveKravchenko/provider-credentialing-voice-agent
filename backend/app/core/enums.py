@@ -131,3 +131,36 @@ class CallResultStatus(StrEnum):
     DENIED = "denied"
     NOT_FOUND = "not_found"
     UNKNOWN = "unknown"
+
+
+class WorkflowName(StrEnum):
+    CREDENTIAL_MONITOR = "credential_monitor"
+    ENROLLMENT_FOLLOWUP = "enrollment_followup"
+
+
+class RunStatus(StrEnum):
+    RUNNING = "running"
+    AWAITING_APPROVAL = "awaiting_approval"
+    WAITING_FOR_CALLS = "waiting_for_calls"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+
+class StepStatus(StrEnum):
+    PENDING = "pending"
+    RUNNING = "running"
+    DONE = "done"
+    WAITING = "waiting"
+    SKIPPED = "skipped"
+    FAILED = "failed"
+
+
+class ReviewKind(StrEnum):
+    CREDENTIAL_ALERT = "credential_alert"
+    CALL_RESULT = "call_result"
+
+
+class ReviewStatus(StrEnum):
+    OPEN = "open"
+    APPROVED = "approved"
+    REJECTED = "rejected"

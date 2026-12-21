@@ -6,6 +6,7 @@ from app.models.enrollment import Enrollment, EnrollmentEvent, Payer
 from app.models.provider import Credential, Provider
 from app.models.tenant import Tenant, User
 from app.models.verification import DatasetImport, OigExclusion, Verification
+from app.models.workflow import ReviewTask, WorkflowRun, WorkflowStep
 
 __all__ = [
     "AuditEntry",
@@ -18,7 +19,10 @@ __all__ = [
     "OigExclusion",
     "Payer",
     "Provider",
+    "ReviewTask",
     "Tenant",
     "User",
     "Verification",
+    "WorkflowRun",
+    "WorkflowStep",
 ]

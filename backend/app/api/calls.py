@@ -13,6 +13,7 @@ from app.schemas.calls import CallDetail, CallEventOut, CallOut
 from app.schemas.common import Page
 from app.services.audit import Actor
 from app.services.enrollments import get_enrollment
+from app.services.reviews import triage_call
 from app.voice.service import run_call
 
 router = APIRouter(prefix="/api", tags=["calls"])
@@ -94,9 +95,10 @@ async def read_call(call_id: uuid.UUID, principal: PrincipalDep, session: Sessio
 async def place_call(
     enrollment_id: uuid.UUID, principal: EditorDep, session: SessionDep
 ) -> CallDetail:
-    """Call the payer now for this application (simulated line in this step)."""
+    """Call the payer now; a confident result is applied, anything else goes to review."""
     enrollment = await get_enrollment(session, principal.tenant_id, enrollment_id)
     tenant = await session.get_one(Tenant, principal.tenant_id)
     call = await run_call(session, enrollment, tenant, Actor.of(principal))
+    await triage_call(session, call, tenant)
     await session.commit()
     return call_detail(await load_call(session, principal.tenant_id, call.id))
