@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from app.api.deps import EditorDep, PrincipalDep, SessionDep
+from app.core.enums import CallStatus
 from app.models.call import Call
 from app.models.tenant import Tenant
 from app.schemas.calls import CallDetail, CallEventOut, CallOut
@@ -14,7 +15,7 @@ from app.schemas.common import Page
 from app.services.audit import Actor
 from app.services.enrollments import get_enrollment
 from app.services.reviews import triage_call
-from app.voice.service import run_call
+from app.voice.service import dial
 
 router = APIRouter(prefix="/api", tags=["calls"])
 
@@ -98,7 +99,8 @@ async def place_call(
     """Call the payer now; a confident result is applied, anything else goes to review."""
     enrollment = await get_enrollment(session, principal.tenant_id, enrollment_id)
     tenant = await session.get_one(Tenant, principal.tenant_id)
-    call = await run_call(session, enrollment, tenant, Actor.of(principal))
-    await triage_call(session, call, tenant)
+    call = await dial(session, enrollment, tenant, Actor.of(principal))
+    if call.status not in (CallStatus.QUEUED, CallStatus.IN_PROGRESS):
+        await triage_call(session, call, tenant)
     await session.commit()
     return call_detail(await load_call(session, principal.tenant_id, call.id))

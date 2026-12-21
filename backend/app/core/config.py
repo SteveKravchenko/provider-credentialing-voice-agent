@@ -49,6 +49,9 @@ class Settings(BaseSettings):
     twilio_from_number: str | None = None
     validate_twilio_signature: bool = True
     max_call_minutes: int = 90
+    twilio_api_base: str = "https://api.twilio.com"
+    relay_silence_seconds: float = 20.0
+    relay_merge_seconds: float = 0.8
 
     # Verification sources
     # "fixtures" uses bundled registry data (demo, tests, offline installs)
@@ -70,6 +73,17 @@ class Settings(BaseSettings):
                 raise ValueError("CREDVOICE_SECRET_KEY must be at least 32 characters")
             if self.encryption_key is None:
                 raise ValueError("CREDVOICE_ENCRYPTION_KEY must be set in production")
+        if self.voice_channel == "twilio":
+            missing = [
+                name
+                for name in ("twilio_account_sid", "twilio_auth_token", "twilio_from_number")
+                if not getattr(self, name)
+            ]
+            if missing:
+                names = ", ".join(f"CREDVOICE_{m.upper()}" for m in missing)
+                raise ValueError(f"The twilio voice channel needs {names}")
+            if not self.public_base_url.startswith("https://") and self.env == "production":
+                raise ValueError("CREDVOICE_PUBLIC_BASE_URL must be https for Twilio callbacks")
         return self
 
     @property

@@ -15,6 +15,7 @@ from app.models.enrollment import Enrollment
 from app.models.tenant import Tenant
 from app.services import audit
 from app.services.audit import Actor
+from app.voice import twilio
 from app.voice.context import CallContext
 from app.voice.dialogue import AgentTurn, Dialogue, LlmDialogue, RulesDialogue
 from app.voice.engine import CallEngine, EngineResult
@@ -83,6 +84,43 @@ def store_result(
         call.confidence = outcome.confidence
 
 
+async def converse(
+    session: AsyncSession, call: Call, line: CallChannel, context: CallContext
+) -> None:
+    """Drive the call on ``line`` and store the transcript and outcome on ``call``."""
+    try:
+        engine = CallEngine(
+            line, context, make_dialogue(context), max_minutes=get_settings().max_call_minutes
+        )
+        result = await engine.run()
+        outcome = await extract(result.rep_lines)
+        store_result(session, call, result, outcome)
+    except Exception as exc:
+        call.status = CallStatus.FAILED
+        call.phase = CallPhase.ENDED
+        call.error = f"{type(exc).__name__}: {exc}"[:2000]
+        call.ended_at = datetime.now(UTC)
+
+
+async def audit_call(session: AsyncSession, call: Call, actor: Actor, action: str) -> None:
+    await audit.record(
+        session,
+        tenant_id=call.tenant_id,
+        actor=actor,
+        action=action,
+        entity_type="call",
+        entity_id=call.id,
+        data={
+            "enrollment_id": str(call.enrollment_id),
+            "status": call.status,
+            "result": call.outcome_status,
+            "confidence": call.confidence,
+            "hold_seconds": call.hold_seconds,
+            "error": call.error,
+        },
+    )
+
+
 async def run_call(
     session: AsyncSession,
     enrollment: Enrollment,
@@ -94,7 +132,6 @@ async def run_call(
     workflow_run_id: Any = None,
 ) -> Call:
     """Run a complete call (simulated channel, or any channel that runs inline)."""
-    settings = get_settings()
     context = build_context(enrollment, tenant)
     line = channel or SimulatedPayerLine(scenario or scenario_for(context))
     call = Call(
@@ -109,44 +146,10 @@ async def run_call(
     )
     session.add(call)
     await session.flush()
-    try:
-        engine = CallEngine(
-            line, context, make_dialogue(context), max_minutes=settings.max_call_minutes
-        )
-        result = await engine.run()
-        outcome = await extract(result.rep_lines)
-        store_result(session, call, result, outcome)
-    except Exception as exc:
-        call.status = CallStatus.FAILED
-        call.phase = CallPhase.ENDED
-        call.error = f"{type(exc).__name__}: {exc}"[:2000]
-        call.ended_at = datetime.now(UTC)
-    await audit.record(
-        session,
-        tenant_id=tenant.id,
-        actor=actor,
-        action="call.completed",
-        entity_type="call",
-        entity_id=call.id,
-        data={
-            "enrollment_id": str(enrollment.id),
-            "status": call.status,
-            "result": call.outcome_status,
-            "confidence": call.confidence,
-            "hold_seconds": call.hold_seconds,
-        },
-    )
+    await converse(session, call, line, context)
+    await audit_call(session, call, actor, "call.completed")
     await session.flush()
     return call
-
-
-def transcript_text(call: Call) -> str:
-    names = {Speaker.AGENT: "Agent", Speaker.REP: "Representative", Speaker.IVR: "Phone menu"}
-    return "\n".join(
-        f"{names.get(e.speaker, e.speaker)}: {e.text}"  # type: ignore[call-overload]
-        for e in call.events
-        if e.kind in ("speech", "disclosure", "dtmf")
-    )
 
 
 async def dial(
@@ -159,7 +162,42 @@ async def dial(
 ) -> Call:
     """Start a status call on the configured channel.
 
-    The simulated line finishes inline. A telephony channel returns a call that is
-    still in progress; its webhooks finish it and resume the workflow.
+    The simulated line finishes inline. On Twilio the call is returned queued;
+    the voice relay finishes it and resumes any workflow waiting on it.
     """
-    return await run_call(session, enrollment, tenant, actor, workflow_run_id=workflow_run_id)
+    if get_settings().voice_channel != "twilio":
+        return await run_call(session, enrollment, tenant, actor, workflow_run_id=workflow_run_id)
+    call = Call(
+        tenant_id=tenant.id,
+        enrollment_id=enrollment.id,
+        workflow_run_id=workflow_run_id,
+        channel="twilio",
+        status=CallStatus.QUEUED,
+        phase=CallPhase.DIALING,
+        to_number=enrollment.payer.phone,
+        requested_by=actor.label,
+    )
+    session.add(call)
+    await session.flush()
+    try:
+        call.external_id = await twilio.start_outbound(call.id, enrollment.payer.phone)
+        action = "call.dialed"
+    except Exception as exc:
+        call.status = CallStatus.FAILED
+        call.phase = CallPhase.ENDED
+        call.error = str(exc)[:2000]
+        call.end_reason = "could not place the call"
+        call.ended_at = datetime.now(UTC)
+        action = "call.completed"
+    await audit_call(session, call, actor, action)
+    await session.flush()
+    return call
+
+
+def transcript_text(call: Call) -> str:
+    names = {Speaker.AGENT: "Agent", Speaker.REP: "Representative", Speaker.IVR: "Phone menu"}
+    return "\n".join(
+        f"{names.get(e.speaker, e.speaker)}: {e.text}"  # type: ignore[call-overload]
+        for e in call.events
+        if e.kind in ("speech", "disclosure", "dtmf")
+    )

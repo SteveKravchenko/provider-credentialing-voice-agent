@@ -23,6 +23,7 @@ from app.api import (
     organization,
     providers,
     verifications,
+    voice,
     workflows,
 )
 from app.core.config import get_settings
@@ -103,6 +104,7 @@ def create_app() -> FastAPI:
         enrollments.router,
         calls.router,
         workflows.router,
+        voice.router,
     ):
         app.include_router(router)
 
