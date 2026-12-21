@@ -53,7 +53,8 @@ class Settings(BaseSettings):
     max_call_minutes: int = 90
 
     # Verification sources
-    nppes_mode: Literal["live", "fixtures"] = "live"
+    # "fixtures" uses bundled registry data (demo, tests, offline installs)
+    verification_mode: Literal["live", "fixtures"] = "live"
     nppes_base_url: str = "https://npiregistry.cms.hhs.gov/api/"
     oig_leie_csv_url: str = "https://oig.hhs.gov/exclusions/downloadables/UPDATED.csv"
 

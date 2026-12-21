@@ -1,0 +1,144 @@
+{
+  "results": {
+    "1003000001": {
+      "number": "1003000001",
+      "basic": {
+        "first_name": "MARIA",
+        "last_name": "LOPEZ",
+        "credential": "M.D.",
+        "status": "A",
+        "enumeration_date": "2012-05-14",
+        "last_updated": "2026-03-02"
+      },
+      "taxonomies": [
+        {
+          "code": "207Q00000X",
+          "desc": "Family Medicine",
+          "primary": true,
+          "state": "TX",
+          "license": "Q12345"
+        }
+      ]
+    },
+    "1104000009": {
+      "number": "1104000009",
+      "basic": {
+        "first_name": "JAMES",
+        "last_name": "CARTER-SMITH",
+        "credential": "D.O.",
+        "status": "A",
+        "enumeration_date": "2012-05-14",
+        "last_updated": "2026-03-02"
+      },
+      "taxonomies": [
+        {
+          "code": "207R00000X",
+          "desc": "Internal Medicine",
+          "primary": true,
+          "state": "CA",
+          "license": "G98765"
+        }
+      ]
+    },
+    "1205000007": {
+      "number": "1205000007",
+      "basic": {
+        "first_name": "PRIYA",
+        "last_name": "NATARAJAN",
+        "credential": "M.D.",
+        "status": "A",
+        "enumeration_date": "2012-05-14",
+        "last_updated": "2026-03-02"
+      },
+      "taxonomies": [
+        {
+          "code": "207RC0000X",
+          "desc": "Cardiovascular Disease",
+          "primary": true,
+          "state": "NY",
+          "license": "278431"
+        }
+      ]
+    },
+    "1306000005": {
+      "number": "1306000005",
+      "basic": {
+        "first_name": "ROBERT",
+        "last_name": "HUGHES",
+        "credential": "M.D.",
+        "status": "A",
+        "enumeration_date": "2012-05-14",
+        "last_updated": "2026-03-02"
+      },
+      "taxonomies": [
+        {
+          "code": "207X00000X",
+          "desc": "Orthopaedic Surgery",
+          "primary": true,
+          "state": "FL",
+          "license": "ME55123"
+        }
+      ]
+    },
+    "1407000003": {
+      "number": "1407000003",
+      "basic": {
+        "first_name": "AISHA",
+        "last_name": "BELLO",
+        "credential": "N.P.",
+        "status": "A",
+        "enumeration_date": "2012-05-14",
+        "last_updated": "2026-03-02"
+      },
+      "taxonomies": [
+        {
+          "code": "363LP0808X",
+          "desc": "Psychiatric/Mental Health NP",
+          "primary": true,
+          "state": "IL",
+          "license": "209.011452"
+        }
+      ]
+    },
+    "1609000009": {
+      "number": "1609000009",
+      "basic": {
+        "first_name": "EMILY",
+        "last_name": "NOVAK",
+        "credential": "LCSW",
+        "status": "A",
+        "enumeration_date": "2012-05-14",
+        "last_updated": "2026-03-02"
+      },
+      "taxonomies": [
+        {
+          "code": "1041C0700X",
+          "desc": "Clinical Social Worker",
+          "primary": true,
+          "state": "CO",
+          "license": "CSW.09912"
+        }
+      ]
+    },
+    "1700100005": {
+      "number": "1700100005",
+      "basic": {
+        "first_name": "SAMUEL",
+        "last_name": "OKAFOR",
+        "credential": "M.D.",
+        "status": "A",
+        "enumeration_date": "2012-05-14",
+        "last_updated": "2026-03-02"
+      },
+      "taxonomies": [
+        {
+          "code": "208000000X",
+          "desc": "Pediatrics",
+          "primary": true,
+          "state": "GA",
+          "license": "071234"
+        }
+      ]
+    }
+  }
+}

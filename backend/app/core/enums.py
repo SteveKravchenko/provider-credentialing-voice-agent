@@ -46,3 +46,18 @@ class Severity(StrEnum):
     WARNING = "warning"
     NOTICE = "notice"
     OK = "ok"
+
+
+class VerificationSource(StrEnum):
+    NPPES = "nppes"
+    OIG_LEIE = "oig_leie"
+    STATE_BOARD = "state_board"
+
+
+class VerificationOutcome(StrEnum):
+    VERIFIED = "verified"
+    MISMATCH = "mismatch"
+    EXCLUDED = "excluded"
+    NOT_FOUND = "not_found"
+    MANUAL_REQUIRED = "manual_required"
+    ERROR = "error"

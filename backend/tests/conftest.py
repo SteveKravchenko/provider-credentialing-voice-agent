@@ -13,7 +13,7 @@ os.environ.setdefault(
 os.environ["CREDVOICE_ENV"] = "test"
 os.environ["CREDVOICE_LLM_PROVIDER"] = "rules"
 os.environ["CREDVOICE_VOICE_CHANNEL"] = "simulated"
-os.environ["CREDVOICE_NPPES_MODE"] = "fixtures"
+os.environ["CREDVOICE_VERIFICATION_MODE"] = "fixtures"
 os.environ["CREDVOICE_SCHEDULER_ENABLED"] = "false"
 
 import httpx
