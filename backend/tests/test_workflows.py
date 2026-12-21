@@ -172,6 +172,9 @@ async def test_rejected_call_result_schedules_a_new_call(client, admin):
     enrollment = await due_enrollment(client, admin, provider["id"], payer["id"], DENIED_REF)
     run = await start(client, admin, "enrollment_followup")
     [task] = run["review_tasks"]
+    waiting = (await client.get(f"/api/enrollments/{enrollment['id']}", headers=admin)).json()
+    assert waiting["next_follow_up_on"] is None and not waiting["is_due"]  # no repeat calls
+    assert waiting["events"][0]["kind"] == "call_needs_review"
     response = await client.post(
         f"/api/reviews/{task['id']}/decision",
         headers=admin,

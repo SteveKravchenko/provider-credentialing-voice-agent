@@ -93,8 +93,9 @@ developers. That is larger than one delivery, so this repository builds the
 * **Backend:** Python 3.14, FastAPI, Pydantic 2, SQLAlchemy 2.1 (async, psycopg 3),
   Alembic, LangGraph 1.x with `langgraph-checkpoint-postgres`, the Anthropic SDK
   (Claude), Twilio SDK, structlog, APScheduler, uv for packaging, Ruff, mypy, pytest.
-* **Frontend:** React 19, Vite, TypeScript, Tailwind CSS 4, TanStack Query,
-  React Router, React Flow (`@xyflow/react`), Vitest, Testing Library.
+* **Frontend:** React 19, Vite 8, TypeScript 6, Tailwind CSS 4, TanStack Query,
+  React Router 8, React Flow (`@xyflow/react` 13), Vitest, Testing Library.
+  TypeScript stays on 6.0 until typescript-eslint supports the 7.x compiler.
 * **E2E:** Playwright.
 * **Ops:** Docker multi-stage images, Docker Compose, GitHub Actions, Azure
   Container Apps (Bicep). Any container host works; the app is stateless.
@@ -191,10 +192,12 @@ Each step is its own branch, merged into `main` when its tests pass.
 | 6 | `step-06-voice-agent` | Claude layer, call engine, IVR, hold detection, dialogue, extraction, payer simulator |
 | 7 | `step-07-agent-workflows` | LangGraph workflows, interrupts, review queue, scheduler |
 | 8 | `step-08-telephony` | Twilio calls over ConversationRelay, webhooks, signature checks |
-| 9 | `step-09-frontend` | React app: auth, dashboard, providers, credentials, enrollments, calls |
-| 10 | `step-10-frontend-workflows` | Workflow canvas, run history, review queue, audit log, settings |
-| 11 | `step-11-e2e-docker-ci` | Playwright suite, Docker images, Compose, CI |
-| 12 | `step-12-launch` | Azure deployment template, hardening, runbook, v1.0.0 |
+| 9 | `step-09-frontend` | React app: auth, dashboard, providers, enrollments, calls and transcripts, workflow canvas and run history, review queue, audit log, settings; demo seed |
+| 10 | `step-10-e2e-docker-ci` | Playwright suite, Docker images, Compose, CI |
+| 11 | `step-11-launch` | Azure deployment template, hardening, runbook, v1.0.0 |
+
+The two frontend steps planned at first were built as one, so that every merged
+step builds and passes its checks on its own.
 
 ## 7. Definition of done for launch
 

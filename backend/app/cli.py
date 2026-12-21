@@ -30,7 +30,13 @@ def main() -> None:
     group.add_argument("--file")
     group.add_argument("--url")
     group.add_argument("--sample", action="store_true")
+    sub.add_parser("seed-demo", help="Create a demo organization with sample data")
     args = parser.parse_args()
+    if args.command == "seed-demo":
+        from app import seed
+
+        print(asyncio.run(seed.run()))
+        return
     if args.command == "import-leie":
         from app.core.config import get_settings
 

@@ -140,6 +140,18 @@ async def triage_call(
             },
         )
     )
+    # no further calls while a person looks at this one; the decision reschedules
+    enrollment.next_follow_up_on = None
+    enrollment.last_status_check_at = datetime.now(UTC)
+    add_event(
+        session,
+        enrollment,
+        kind="call_needs_review",
+        summary=f"Status call result ({result.replace('_', ' ')}) is waiting for a reviewer.",
+        source=EventSource.CALL,
+        actor=Actor.system("voice"),
+        data={"call_id": str(call.id), "confidence": call.confidence},
+    )
     call.applied = "pending_review"
     return "review"
 
