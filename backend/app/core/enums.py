@@ -61,3 +61,38 @@ class VerificationOutcome(StrEnum):
     NOT_FOUND = "not_found"
     MANUAL_REQUIRED = "manual_required"
     ERROR = "error"
+
+
+class PayerType(StrEnum):
+    COMMERCIAL = "commercial"
+    MEDICARE = "medicare"
+    MEDICARE_ADVANTAGE = "medicare_advantage"
+    MEDICAID = "medicaid"
+
+
+class EnrollmentKind(StrEnum):
+    INITIAL = "initial"
+    RECREDENTIALING = "recredentialing"
+    REVALIDATION = "revalidation"
+
+
+class EnrollmentStatus(StrEnum):
+    NOT_SUBMITTED = "not_submitted"
+    SUBMITTED = "submitted"
+    IN_REVIEW = "in_review"
+    PENDING_INFO = "pending_info"
+    APPROVED = "approved"
+    DENIED = "denied"
+    WITHDRAWN = "withdrawn"
+
+
+# Applications the agent keeps chasing.
+OPEN_ENROLLMENT_STATUSES = frozenset(
+    {EnrollmentStatus.SUBMITTED, EnrollmentStatus.IN_REVIEW, EnrollmentStatus.PENDING_INFO}
+)
+
+
+class EventSource(StrEnum):
+    USER = "user"
+    CALL = "call"
+    WORKFLOW = "workflow"

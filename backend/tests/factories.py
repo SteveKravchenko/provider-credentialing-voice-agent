@@ -57,3 +57,38 @@ async def add_credential(
     )
     assert response.status_code == 201, response.text
     return response.json()
+
+
+async def create_payer(
+    client: httpx.AsyncClient, headers: dict[str, str], **overrides: Any
+) -> dict[str, Any]:
+    body = {
+        "name": "Lone Star Health Plan",
+        "payer_type": "commercial",
+        "phone": "+1 800 555 0101",
+        "typical_turnaround_days": 90,
+        **overrides,
+    }
+    response = await client.post("/api/payers", headers=headers, json=body)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+async def create_enrollment(
+    client: httpx.AsyncClient,
+    headers: dict[str, str],
+    provider_id: str,
+    payer_id: str,
+    **overrides: Any,
+) -> dict[str, Any]:
+    body = {
+        "provider_id": provider_id,
+        "payer_id": payer_id,
+        "status": "submitted",
+        "application_ref": "APP-1001",
+        "submitted_on": str(date.today() - timedelta(days=30)),
+        **overrides,
+    }
+    response = await client.post("/api/enrollments", headers=headers, json=body)
+    assert response.status_code == 201, response.text
+    return response.json()
