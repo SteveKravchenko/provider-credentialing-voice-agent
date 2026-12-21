@@ -96,3 +96,38 @@ class EventSource(StrEnum):
     USER = "user"
     CALL = "call"
     WORKFLOW = "workflow"
+
+
+class CallStatus(StrEnum):
+    QUEUED = "queued"
+    IN_PROGRESS = "in_progress"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    NO_ANSWER = "no_answer"
+
+
+class CallPhase(StrEnum):
+    DIALING = "dialing"
+    IVR = "ivr"
+    ON_HOLD = "on_hold"
+    WITH_REP = "with_rep"
+    ENDED = "ended"
+
+
+class Speaker(StrEnum):
+    AGENT = "agent"
+    IVR = "ivr"
+    HOLD = "hold"
+    REP = "rep"
+    SYSTEM = "system"
+
+
+class CallResultStatus(StrEnum):
+    """What the payer said about the application."""
+
+    APPROVED = "approved"
+    IN_REVIEW = "in_review"
+    PENDING_INFO = "pending_info"
+    DENIED = "denied"
+    NOT_FOUND = "not_found"
+    UNKNOWN = "unknown"

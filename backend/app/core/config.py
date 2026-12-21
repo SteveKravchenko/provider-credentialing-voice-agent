@@ -33,16 +33,14 @@ class Settings(BaseSettings):
     public_base_url: str = "http://localhost:8000"
     serve_frontend_dir: str | None = None
 
-    # Language model
-    llm_provider: Literal["rules", "openai", "azure"] = "rules"
-    openai_api_key: SecretStr | None = None
-    openai_model: str = "gpt-5-mini"
-    openai_realtime_model: str = "gpt-realtime"
-    azure_openai_endpoint: str | None = None
-    azure_openai_api_key: SecretStr | None = None
-    azure_openai_api_version: str = "2025-04-01-preview"
-    azure_openai_deployment: str | None = None
-    azure_openai_realtime_deployment: str | None = None
+    # Language model: "rules" runs offline; "anthropic" uses Claude.
+    llm_provider: Literal["rules", "anthropic"] = "rules"
+    anthropic_api_key: SecretStr | None = None
+    claude_model: str = "claude-opus-5-5"
+    claude_dialogue_model: str = "claude-opus-5-5"
+    # Phone replies must be quick, so the dialogue runs at low effort.
+    claude_dialogue_effort: Literal["low", "medium", "high"] = "low"
+    claude_extraction_effort: Literal["low", "medium", "high"] = "medium"
 
     # Voice
     voice_channel: Literal["simulated", "twilio"] = "simulated"

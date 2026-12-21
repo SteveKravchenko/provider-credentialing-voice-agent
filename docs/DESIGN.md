@@ -55,8 +55,8 @@ developers. That is larger than one delivery, so this repository builds the
 | Verification | NPPES API (live, with offline fixtures), OIG LEIE (CSV import), state board adapter interface with a stub | Live state board adapters per state |
 | Enrollments | Payers, applications, status history, follow-up scheduling | Portal scraping, auto-submission |
 | Agent workflows | LangGraph graphs with Postgres checkpoints, human-in-the-loop interrupts, step tracking | Visual workflow editor |
-| Voice agent | Call engine, IVR navigation, hold detection, DTMF synthesis, scripted and LLM dialogue, payer simulator, Twilio Media Streams + OpenAI Realtime bridge | Inbound calls, voicemail handling, multi-language |
-| LLM | Azure OpenAI or OpenAI, plus a deterministic offline mode so the product runs and tests without keys | Model evaluation dashboards |
+| Voice agent | Call engine, IVR navigation, hold detection, scripted and Claude dialogue, payer simulator, Twilio ConversationRelay (speech-to-text and text-to-speech by Twilio, replies by Claude) | Inbound calls, voicemail handling, multi-language |
+| LLM | Claude (Anthropic API) with structured outputs, plus a deterministic offline mode so the product runs and tests without keys | Model evaluation dashboards |
 | UI | Dashboard, providers, credentials, enrollments, calls with transcripts, workflow canvas and run history, review queue, audit log, settings | White-label theming |
 | Operations | Docker images, Compose stack, CI, Azure Container Apps template, runbook | Stripe billing, SOC 2 evidence automation |
 
@@ -76,8 +76,8 @@ developers. That is larger than one delivery, so this repository builds the
 │  services ── expiry engine · verification adapters (NPPES, OIG, state boards)       │
 │  agents  ─── LangGraph: credential_monitor, enrollment_followup (interrupts)         │
 │  voice   ─── CallEngine ─ CallAgent policy ─ HoldDetector ─ IVR navigator           │
-│               channels: SimulatedChannel (payer simulator) | Twilio + Realtime      │
-│  llm     ─── Azure OpenAI | OpenAI | rules (offline, deterministic)                 │
+│               channels: simulated payer line | Twilio ConversationRelay           │
+│  llm     ─── Claude (Anthropic SDK) | rules (offline, deterministic)              │
 └───────────────┬───────────────────────────────────────────────┬────────────────────┘
                 │ SQLAlchemy 2 (psycopg 3)                      │ LangGraph checkpoints
         ┌───────▼────────┐                               ┌──────▼──────┐
@@ -91,14 +91,13 @@ developers. That is larger than one delivery, so this repository builds the
 ### Technology (latest stable at build time)
 
 * **Backend:** Python 3.14, FastAPI, Pydantic 2, SQLAlchemy 2.1 (async, psycopg 3),
-  Alembic, LangGraph 1.x with `langgraph-checkpoint-postgres`, LangChain OpenAI,
-  OpenAI SDK, Twilio SDK, structlog, APScheduler, uv for packaging, Ruff, mypy, pytest.
+  Alembic, LangGraph 1.x with `langgraph-checkpoint-postgres`, the Anthropic SDK
+  (Claude), Twilio SDK, structlog, APScheduler, uv for packaging, Ruff, mypy, pytest.
 * **Frontend:** React 19, Vite, TypeScript, Tailwind CSS 4, TanStack Query,
   React Router, React Flow (`@xyflow/react`), Vitest, Testing Library.
 * **E2E:** Playwright.
 * **Ops:** Docker multi-stage images, Docker Compose, GitHub Actions, Azure
-  Container Apps (Bicep) — Azure because Microsoft signs a BAA if a customer
-  later wants one, and Azure OpenAI runs in the same tenant.
+  Container Apps (Bicep). Any container host works; the app is stateless.
 
 ### Data model
 
@@ -155,16 +154,15 @@ The call is a state machine shared by every channel:
 * **IVR navigation.** Menu prompts are matched against the payer's IVR profile
   (keywords → digits) and generic intents ("provider services", "credentialing",
   "enrollment status"). When the menu asks for an identifier, the agent keys or
-  speaks it. DTMF is synthesised as 8 kHz μ-law tones, so it works inside a
-  bidirectional media stream.
+  speaks it. Keypad tones go out through Twilio's `sendDigits` message.
 * **Hold handling.** A `HoldDetector` classifies incoming speech as recorded
   (repeated phrases, hold vocabulary, music) or a live person (greeting + name,
-  questions). While on hold, the bridge stops sending audio to the language
-  model and only runs transcription, so long holds don't burn model time.
-* **Dialogue.** `rules` mode is a deterministic slot-filling script; LLM mode uses
-  the model with tool calls (`send_dtmf`, `report_status`, `end_call`) and the same
-  guard rails (never invents identifiers, never agrees to anything, ends politely
-  if asked for information it doesn't have).
+  questions). While on hold, nothing is sent to Claude, so a 40-minute hold
+  costs no model time.
+* **Dialogue.** `rules` mode is a deterministic slot-filling script; Claude mode
+  phrases replies as structured output (`say` / `wait` / `end`) under the same
+  guard rails: disclosure is forced into the first sentence, any digits that are
+  not an identifier on file are refused, personal data is never shared.
 * **Payer simulator.** A realistic payer phone system (menus, identifier
   prompts, hold messages, representatives with different outcomes) used for
   demos, the offline mode and the test suite.
@@ -190,9 +188,9 @@ Each step is its own branch, merged into `main` when its tests pass.
 | 3 | `step-03-credentials` | Providers, credentials, encryption, expiry engine |
 | 4 | `step-04-verification` | NPPES, OIG LEIE and state board adapters, verification API |
 | 5 | `step-05-enrollments` | Payers, enrollments, status history, follow-up scheduling |
-| 6 | `step-06-agent-workflows` | LLM layer, LangGraph workflows, interrupts, review queue, scheduler |
-| 7 | `step-07-voice-agent` | Call engine, IVR, hold detection, dialogue, extraction, payer simulator |
-| 8 | `step-08-telephony` | Twilio calls, media stream bridge, OpenAI Realtime, DTMF synthesis, webhooks |
+| 6 | `step-06-voice-agent` | Claude layer, call engine, IVR, hold detection, dialogue, extraction, payer simulator |
+| 7 | `step-07-agent-workflows` | LangGraph workflows, interrupts, review queue, scheduler |
+| 8 | `step-08-telephony` | Twilio calls over ConversationRelay, webhooks, signature checks |
 | 9 | `step-09-frontend` | React app: auth, dashboard, providers, credentials, enrollments, calls |
 | 10 | `step-10-frontend-workflows` | Workflow canvas, run history, review queue, audit log, settings |
 | 11 | `step-11-e2e-docker-ci` | Playwright suite, Docker images, Compose, CI |
@@ -204,4 +202,4 @@ Each step is its own branch, merged into `main` when its tests pass.
   Playwright suite pass in CI.
 * `docker compose up` starts a working stack with demo data and the payer simulator.
 * A deployment template and runbook exist for a real environment; going live with
-  real calls needs only Twilio and Azure OpenAI credentials.
+  real calls needs only Twilio and Anthropic API credentials.
